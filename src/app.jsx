@@ -8064,13 +8064,13 @@ function DayCard({ day, plan, completed, setDetails, onToggleComplete, expandedI
           {!editMode && (
             <button type="button" onClick={() => onRegenerateDay(day.dayKey)} disabled={busy}
               aria-label="Пересобрать день" title="Пересобрать день"
-              className="focus-ring flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:text-accentDark bg-accent/10 hover:bg-accent/15 disabled:opacity-50 rounded-xl px-3 py-2 transition-all">
+              className="focus-ring flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:text-accentDark bg-accent/10 hover:bg-accent/15 disabled:opacity-50 rounded-xl px-3.5 py-2.5 transition-all">
               <IconRefresh size={14} /> <span className="hidden sm:inline">Пересобрать день</span>
             </button>
           )}
           <button type="button" onClick={onToggleEditMode}
             aria-label={editMode ? 'Готово' : 'Изменить'} title={editMode ? 'Готово' : 'Изменить'}
-            className={'focus-ring flex items-center gap-1.5 text-[12.5px] font-semibold rounded-xl px-3 py-2 transition-all ' +
+            className={'focus-ring flex items-center gap-1.5 text-[12.5px] font-semibold rounded-xl px-3.5 py-2.5 transition-all ' +
               (editMode ? 'bg-accent text-white' : 'text-ink/65 hover:text-ink bg-bg hover:bg-black/5')}>
             {editMode ? (<React.Fragment><IconCheck size={14} /> <span className="hidden sm:inline">Готово</span></React.Fragment>)
               : (<React.Fragment><IconPencilLine size={14} /> <span className="hidden sm:inline">Изменить</span></React.Fragment>)}
@@ -8319,7 +8319,7 @@ function DayPreviewCard({ day, onOpenDay }) {
       </ul>
       {rest > 0 && (
         <button type="button" onClick={onOpenDay}
-          className="focus-ring mt-3.5 text-[13px] font-semibold text-accent hover:underline">
+          className="focus-ring mt-2 -ml-2 px-2 py-2.5 text-[13px] font-semibold text-accent hover:underline">
           Ещё {rest} {rest === 1 ? 'упражнение' : rest < 5 ? 'упражнения' : 'упражнений'} →
         </button>
       )}
@@ -8671,10 +8671,7 @@ function DayGroupsCard({ day, dayLabel, onToggleLower, onToggleUpper, onToggleCo
       <div className="space-y-3">
         <GroupChipRow title="Низ тела" options={LOWER_CHIP_GROUPS} selected={day.lowerGroups} onToggle={onToggleLower} />
         <GroupChipRow title="Верх тела" options={UPPER_CHIP_GROUPS} selected={day.upperGroups} onToggle={onToggleUpper} />
-        <label className="flex items-center gap-2 text-[13px] font-semibold text-ink/70">
-          <input type="checkbox" checked={day.hasCore} onChange={onToggleCore} className="w-4 h-4 accent-accent rounded" />
-          Кор / пресс
-        </label>
+        <CheckChip active={day.hasCore} onClick={onToggleCore}>Кор / пресс</CheckChip>
       </div>
       {onRemove && (
         <button type="button" onClick={onRemove} className="focus-ring mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-red-600 hover:text-red-700">
@@ -9384,7 +9381,7 @@ function SessionScreen({ plan, dayKey, logs, onCheckSetCount, onSetDetail, onRep
                       <input type="number" inputMode="decimal" placeholder="Вес, кг" min="0" step="0.5"
                         value={detail.weight ?? ''} onChange={(e) => onSetDetail(day, step.instanceId, n, 'weight', e.target.value)}
                         className={'focus-ring w-full rounded-xl px-3 py-2 text-[13.5px] border ' +
-                          (n <= doneSets ? 'bg-white/15 border-white/30 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
+                          (n <= doneSets ? 'bg-black/15 border-white/20 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
                     </label>
                     {step.repsMin != null && (
                       <label className="flex-1 min-w-0">
@@ -9392,7 +9389,7 @@ function SessionScreen({ plan, dayKey, logs, onCheckSetCount, onSetDetail, onRep
                         <input type="number" inputMode="numeric" placeholder="Повторы" min="0" step="1"
                           value={detail.reps ?? ''} onChange={(e) => onSetDetail(day, step.instanceId, n, 'reps', e.target.value)}
                           className={'focus-ring w-full rounded-xl px-3 py-2 text-[13.5px] border ' +
-                            (n <= doneSets ? 'bg-white/15 border-white/30 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
+                            (n <= doneSets ? 'bg-black/15 border-white/20 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
                       </label>
                     )}
                   </div>
