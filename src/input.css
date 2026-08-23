@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { background: #F6F4EF; overflow-x: hidden; }
+* { -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Manrope', 'Inter', system-ui, sans-serif; }
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #ECE9E1 0px, #F5F3ED 40px, #ECE9E1 80px);
+  background-size: 800px 100%;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #D9D5CB; border-radius: 8px; }
+.focus-ring:focus-visible {
+  outline: 3px solid #6C55D9;
+  outline-offset: 2px;
+}
+textarea, input, button, select { font-family: inherit; }
+
+/* Мягкое затухание по правому краю горизонтально прокручиваемых рядов чипов —
+   даёт понять, что список продолжается, без отдельной стрелки/индикатора. */
+.scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent 100%);
+}
