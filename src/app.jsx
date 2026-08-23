@@ -8272,15 +8272,17 @@ function WeekProgressStrip({ plan, logs }) {
   const { done, total } = weekProgress(plan, logs);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const circumference = 2 * Math.PI * 15.5;
+  const complete = total > 0 && done === total;
   return (
     <div className="bg-white rounded-2xl border border-black/5 px-4 py-3.5 flex items-center gap-3.5">
       <div className="relative w-11 h-11 shrink-0">
         <svg viewBox="0 0 36 36" className="w-11 h-11 -rotate-90">
           <circle cx="18" cy="18" r="15.5" fill="none" stroke="#ECE9E1" strokeWidth="4" />
-          <circle cx="18" cy="18" r="15.5" fill="none" stroke="#6C55D9" strokeWidth="4" strokeLinecap="round"
-            strokeDasharray={circumference} strokeDashoffset={circumference * (1 - pct / 100)} />
+          <circle cx="18" cy="18" r="15.5" fill="none" stroke={complete ? '#3FA66E' : '#6C55D9'} strokeWidth="4" strokeLinecap="round"
+            strokeDasharray={circumference} strokeDashoffset={circumference * (1 - pct / 100)}
+            style={{ transition: 'stroke-dashoffset 0.7s cubic-bezier(0.34,1.2,0.64,1), stroke 0.4s ease' }} />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold">{done}/{total}</span>
+        <span key={done} className="absolute inset-0 flex items-center justify-center text-[11px] font-bold animate-popIn">{done}/{total}</span>
       </div>
       <div>
         <p className="font-bold text-[14px] leading-tight">Прогресс недели</p>
@@ -9434,19 +9436,54 @@ function SessionScreen({ plan, dayKey, logs, onCheckSetCount, onSetDetail, onRep
   );
 }
 
+// Небольшой конфетти-всплеск вокруг галочки на экране «Тренировка завершена» —
+// 12 частиц разлетаются по кругу через CSS custom properties (--tx/--ty/--rot),
+// один keyframe на всех, без канваса и внешних библиотек.
+function FinishConfetti() {
+  const particles = useMemo(() => {
+    const colors = ['bg-accent', 'bg-lime', 'bg-accentDark'];
+    return Array.from({ length: 12 }, (_, i) => {
+      const angle = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const dist = 46 + Math.random() * 30;
+      return {
+        tx: Math.round(Math.cos(angle) * dist) + 'px',
+        ty: Math.round(Math.sin(angle) * dist) + 'px',
+        rot: Math.round((Math.random() - 0.5) * 220) + 'deg',
+        delay: Math.round(Math.random() * 90) + 'ms',
+        color: colors[i % colors.length],
+        size: i % 3 === 0 ? 'w-2.5 h-2.5' : 'w-1.5 h-1.5',
+      };
+    });
+  }, []);
+  return (
+    <React.Fragment>
+      {particles.map((p, i) => (
+        <span key={i} aria-hidden="true"
+          className={'absolute left-1/2 top-1/2 rounded-full animate-confettiBurst ' + p.size + ' ' + p.color}
+          style={{ '--tx': p.tx, '--ty': p.ty, '--rot': p.rot, animationDelay: p.delay }} />
+      ))}
+    </React.Fragment>
+  );
+}
+
 function SessionSummaryScreen({ day, onDone }) {
   if (!day) return null;
   const totalSets = dayAllItems(day).reduce((s, e) => s + e.sets, 0);
   return (
     <div className="fixed inset-0 z-40 bg-bg flex flex-col items-center justify-center px-6 text-center animate-fadeIn">
-      <div className="w-16 h-16 rounded-full bg-accent text-white flex items-center justify-center mb-5">
-        <IconCheck size={30} />
+      <div className="relative w-16 h-16 mb-5">
+        <span className="absolute inset-0 rounded-full bg-accent/40 animate-ringPulse" aria-hidden="true" />
+        <span className="absolute inset-0 rounded-full bg-accent/40 animate-ringPulse" style={{ animationDelay: '250ms' }} aria-hidden="true" />
+        <FinishConfetti />
+        <div className="relative w-16 h-16 rounded-full bg-accent text-white flex items-center justify-center animate-popIn shadow-glow">
+          <IconCheck size={30} />
+        </div>
       </div>
-      <h1 className="text-[24px] font-extrabold tracking-tight mb-2">Тренировка завершена</h1>
-      <p className="text-ink/65 text-[15px] leading-relaxed mb-1">{day.label} · {day.focusLabel}</p>
-      <p className="text-ink/65 text-[15px] leading-relaxed mb-7">~{day.estMinutes} мин · {dayExerciseCount(day)} упражнений · {totalSets} подходов</p>
+      <h1 className="text-[24px] font-extrabold tracking-tight mb-2 animate-fadeInUp" style={{ animationDelay: '150ms' }}>Тренировка завершена</h1>
+      <p className="text-ink/65 text-[15px] leading-relaxed mb-1 animate-fadeInUp" style={{ animationDelay: '190ms' }}>{day.label} · {day.focusLabel}</p>
+      <p className="text-ink/65 text-[15px] leading-relaxed mb-7 animate-fadeInUp" style={{ animationDelay: '230ms' }}>~{day.estMinutes} мин · {dayExerciseCount(day)} упражнений · {totalSets} подходов</p>
       <button type="button" onClick={onDone}
-        className="focus-ring inline-flex items-center gap-2 bg-accent hover:bg-accentDark active:scale-[0.98] text-white font-bold text-[15px] rounded-2xl px-8 py-4 shadow-soft transition-all">
+        className="focus-ring inline-flex items-center gap-2 bg-accent hover:bg-accentDark active:scale-[0.98] text-white font-bold text-[15px] rounded-2xl px-8 py-4 shadow-soft transition-all animate-fadeInUp" style={{ animationDelay: '270ms' }}>
         Отлично!
       </button>
     </div>

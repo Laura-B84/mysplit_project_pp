@@ -47,6 +47,14 @@ module.exports = {
           '0%': { backgroundPosition: '-400px 0' },
           '100%': { backgroundPosition: '400px 0' },
         },
+        ringPulse: {
+          '0%': { opacity: 0.45, transform: 'scale(0.7)' },
+          '100%': { opacity: 0, transform: 'scale(2)' },
+        },
+        confettiBurst: {
+          '0%': { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0deg)' },
+          '100%': { opacity: 0, transform: 'translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.3) rotate(var(--rot))' },
+        },
       },
       animation: {
         fadeInUp: 'fadeInUp 0.45s ease both',
@@ -55,6 +63,8 @@ module.exports = {
         slideDown: 'slideDown 0.3s ease both',
         toastIn: 'toastIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both',
         shimmer: 'shimmer 1.4s infinite linear',
+        ringPulse: 'ringPulse 1.1s cubic-bezier(0.16,1,0.3,1) both',
+        confettiBurst: 'confettiBurst 0.8s cubic-bezier(0.16,1,0.3,1) both',
       },
     },
   },
