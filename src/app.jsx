@@ -36,6 +36,11 @@ const EQUIPMENT_LABELS = {
   smith: 'Машина Смита',
 };
 
+// Оборудование, у которого есть измеримый вес в кг — для остального
+// (собственный вес, резинка, турник, скамья сама по себе) поле «Вес, кг»
+// в логе подхода не имеет смысла и не показывается.
+const WEIGHTED_EQUIPMENT = ['dumbbells', 'barbell', 'kettlebell', 'machine', 'cable', 'smith'];
+
 // Оборудование, которое физически не встречается дома — используется, чтобы
 // прятать невозможные варианты в форме параметров и в фильтре «Упражнения».
 const GYM_ONLY_EQUIPMENT = ['machine', 'cable', 'smith'];
@@ -9296,6 +9301,8 @@ function SessionScreen({ plan, dayKey, logs, onCheckSetCount, onSetDetail, onRep
   const doneSets = setChecksForDay[step.instanceId] || 0;
   const setDetailsForStep = getSetDetailsForDay(logs, dayKey)[step.instanceId] || {};
   const alternatives = showAlts ? getAlternatives(step, plan, day) : [];
+  const showWeight = step.equipment.some(eq => WEIGHTED_EQUIPMENT.includes(eq));
+  const showReps = step.repsMin != null;
 
   function markSet(n) {
     onCheckSetCount(day, step.instanceId, n);
@@ -9377,24 +9384,28 @@ function SessionScreen({ plan, dayKey, logs, onCheckSetCount, onSetDetail, onRep
                     <span className="font-semibold text-[14.5px]">Подход {n}</span>
                     {n <= doneSets ? <IconCheck size={17} /> : <span className="text-[13px] text-ink/65">{repsLabel}</span>}
                   </button>
-                  <div className={'flex gap-2 px-4 pb-3 ' + (n <= doneSets ? 'opacity-90' : '')}>
-                    <label className="flex-1 min-w-0">
-                      <span className="sr-only">Вес в подходе {n}, кг</span>
-                      <input type="number" inputMode="decimal" placeholder="Вес, кг" min="0" step="0.5"
-                        value={detail.weight ?? ''} onChange={(e) => onSetDetail(day, step.instanceId, n, 'weight', e.target.value)}
-                        className={'focus-ring w-full rounded-xl px-3 py-2 text-[13.5px] border ' +
-                          (n <= doneSets ? 'bg-black/15 border-white/20 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
-                    </label>
-                    {step.repsMin != null && (
-                      <label className="flex-1 min-w-0">
-                        <span className="sr-only">Повторы в подходе {n}</span>
-                        <input type="number" inputMode="numeric" placeholder="Повторы" min="0" step="1"
-                          value={detail.reps ?? ''} onChange={(e) => onSetDetail(day, step.instanceId, n, 'reps', e.target.value)}
-                          className={'focus-ring w-full rounded-xl px-3 py-2 text-[13.5px] border ' +
-                            (n <= doneSets ? 'bg-black/15 border-white/20 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
-                      </label>
-                    )}
-                  </div>
+                  {(showWeight || showReps) && (
+                    <div className={'flex gap-2 px-4 pb-3 ' + (n <= doneSets ? 'opacity-90' : '')}>
+                      {showWeight && (
+                        <label className="flex-1 min-w-0">
+                          <span className="sr-only">Вес в подходе {n}, кг</span>
+                          <input type="number" inputMode="decimal" placeholder="Вес, кг" min="0" step="0.5"
+                            value={detail.weight ?? ''} onChange={(e) => onSetDetail(day, step.instanceId, n, 'weight', e.target.value)}
+                            className={'focus-ring w-full rounded-xl px-3 py-2 text-[13.5px] border ' +
+                              (n <= doneSets ? 'bg-black/15 border-white/20 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
+                        </label>
+                      )}
+                      {showReps && (
+                        <label className="flex-1 min-w-0">
+                          <span className="sr-only">Повторы в подходе {n}</span>
+                          <input type="number" inputMode="numeric" placeholder="Повторы" min="0" step="1"
+                            value={detail.reps ?? ''} onChange={(e) => onSetDetail(day, step.instanceId, n, 'reps', e.target.value)}
+                            className={'focus-ring w-full rounded-xl px-3 py-2 text-[13.5px] border ' +
+                              (n <= doneSets ? 'bg-black/15 border-white/20 placeholder-white/60 text-white' : 'bg-bg border-black/10 placeholder-ink/40')} />
+                        </label>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
