@@ -7424,6 +7424,34 @@ function useOpenExerciseDetail() { return React.useContext(ExerciseDetailContext
 
 // Безопасная строка атрибуции источника/лицензии — обычный текст и ссылки,
 // без dangerouslySetInnerHTML. Пустые поля (например автор) не выводятся.
+function exercisesWordForCount(n) {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod100 >= 11 && mod100 <= 14) return 'упражнений';
+  if (mod10 === 1) return 'упражнение';
+  if (mod10 >= 2 && mod10 <= 4) return 'упражнения';
+  return 'упражнений';
+}
+
+// Группирует источники/лицензии фото по всей базе упражнений — раздел
+// «Источники и лицензии» в Профиле собирается из тех же данных, что уже
+// используются в AttributionLine на детальном экране упражнения, просто
+// агрегированных по уникальному источнику (а не по одному упражнению).
+function getMediaAttributionGroups() {
+  const groups = [];
+  const byKey = {};
+  let missing = 0;
+  EXERCISES.forEach(ex => {
+    const m = MEDIA_LIBRARY[ex.id];
+    if (!m) { missing++; return; }
+    const key = [m.source, m.sourceUrl, m.licenseName, m.licenseUrl, m.author, !!m.generated].join('||');
+    if (!byKey[key]) { byKey[key] = { media: m, count: 0 }; groups.push(byKey[key]); }
+    byKey[key].count++;
+  });
+  groups.sort((a, b) => b.count - a.count);
+  return { groups, missing };
+}
+
 function AttributionLine({ media, compact }) {
   if (!media) return null;
   return (
@@ -9106,6 +9134,7 @@ function ExercisesScreen() {
 function ProfileScreen({ plan, form, setForm, onRegenerate, saved, onLoadSaved, onDeleteSaved, onSaveCurrent, onDeletePlan, onOpenEditSplit, busy }) {
   function toggleEquip(key) { setForm(f => ({ ...f, equipment: f.equipment.includes(key) ? f.equipment.filter(k => k !== key) : [...f.equipment, key] })); }
   function toggleRestriction(key) { setForm(f => ({ ...f, restrictions: f.restrictions.includes(key) ? f.restrictions.filter(k => k !== key) : [...f.restrictions, key] })); }
+  const attribution = getMediaAttributionGroups();
 
   return (
     <div className="animate-fadeIn pb-4">
@@ -9205,6 +9234,30 @@ function ProfileScreen({ plan, form, setForm, onRegenerate, saved, onLoadSaved, 
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <p className="text-[11.5px] font-bold uppercase tracking-wide text-ink/65 mb-2">Источники и лицензии</p>
+        <div className="space-y-2">
+          {attribution.groups.map((g, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-black/5 px-4 py-3.5">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[12.5px] font-semibold text-ink/70">{g.count} {exercisesWordForCount(g.count)}</span>
+                {g.media.generated && (
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-accent bg-accent/10 rounded-full px-2 py-0.5 shrink-0">
+                    Сгенерировано ИИ
+                  </span>
+                )}
+              </div>
+              <AttributionLine media={g.media} />
+            </div>
+          ))}
+          {attribution.missing > 0 && (
+            <p className="text-[12px] text-ink/65 px-1">
+              Ещё {attribution.missing} {exercisesWordForCount(attribution.missing)} без фото — используется заглушка вместо изображения.
+            </p>
+          )}
         </div>
       </div>
     </div>
