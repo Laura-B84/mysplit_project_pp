@@ -1,9 +1,9 @@
 import re
 
-shell_path = '/home/claude/tvoy-split.html'
-css_path = '/home/claude/build/output.css'
-js_path = '/home/claude/build/bundle.js'
-out_path = '/home/claude/tvoy-split.html'
+shell_path = '../tvoy-split.html'
+css_path = 'output.css'
+js_path = 'bundle.js'
+out_path = '../tvoy-split.html'
 
 html = open(shell_path, encoding='utf-8').read()
 css = open(css_path, encoding='utf-8').read()
