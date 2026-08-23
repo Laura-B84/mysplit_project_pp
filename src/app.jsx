@@ -6187,8 +6187,28 @@ function parseRestrictions(text) {
   return [...new Set(restrictions)];
 }
 
+// Ищет отрицание рядом со словом-стемом в пределах нескольких слов до/после,
+// а не только в одной жёстко заданной фразе («без тренажёров») — так ловятся
+// и «тренажёров у меня нет», и «не хочу тренажёры», и «тренажёры мне не нужны».
+function hasNegatedStem(text, stem, window) {
+  window = window || 4;
+  const words = (text.toLowerCase().match(new RegExp('[' + LETTER_CLASS + ']+', 'g')) || []);
+  const stemLower = stem.toLowerCase();
+  const negations = ['не', 'нет', 'без', 'никаких', 'никакого', 'никакой'];
+  for (let i = 0; i < words.length; i++) {
+    if (!words[i].startsWith(stemLower)) continue;
+    const from = Math.max(0, i - window);
+    const to = Math.min(words.length, i + window + 1);
+    for (let j = from; j < to; j++) {
+      if (j !== i && negations.includes(words[j])) return true;
+    }
+  }
+  return false;
+}
+
 function parseEquipmentHint(text) {
-  if (hasStem(text, 'без тренажёр') || hasStem(text, 'без тренажер') || hasStem(text, 'без оборудован') || hasPhrase(text, 'без инвентаря')) {
+  if (hasNegatedStem(text, 'тренажёр') || hasNegatedStem(text, 'тренажер') ||
+      hasNegatedStem(text, 'оборудован') || hasNegatedStem(text, 'инвентар')) {
     return HOME_NO_EQUIPMENT;
   }
   const found = [];
@@ -6512,9 +6532,31 @@ function allocateCounts(groups, targetTotal, maxPerGroup) {
   return counts;
 }
 
+// Бережные упражнения (`therapeutic: true`) в базе откалиброваны на новичка
+// (2 подхода, нижняя часть обычного диапазона повторов/времени). «Бережно» —
+// про характер нагрузки на суставы/поясницу, а не про уровень подготовки,
+// поэтому для среднего/продвинутого уровня объём мягко увеличивается —
+// подходов больше, повторов/времени удержания больше — а сама щадящая
+// техника выполнения (cue) не меняется. Формула: средний = +4 повтора
+// (мин/макс) и 3 подхода, продвинутый = +6 повторов и 3 подхода; для
+// упражнений на время — пропорциональная прибавка, округлённая до 5 сек.
+function calibrateTherapeuticVolume(ex, level) {
+  if (!ex.therapeutic || !level || level === 'beginner') return ex;
+  const repsBump = level === 'advanced' ? 6 : 4;
+  const timeMult = level === 'advanced' ? 1.65 : 1.4;
+  if (ex.repsMin != null) {
+    return { ...ex, sets: 3, repsMin: ex.repsMin + repsBump, repsMax: ex.repsMax + repsBump };
+  }
+  if (ex.timeSec != null) {
+    return { ...ex, sets: 3, timeSec: Math.round(ex.timeSec * timeMult / 5) * 5 };
+  }
+  return { ...ex, sets: 3 };
+}
+
 function placeExercise(ex, group, section, dayKey, idx, settings) {
+  const calibrated = calibrateTherapeuticVolume(ex, settings && settings.level);
   return {
-    ...ex,
+    ...calibrated,
     instanceId: dayKey + '-' + section + '-' + idx + '-' + ex.id,
     group,
     caution: !!(settings.restrictions && settings.restrictions.length && !passesRestrictions(ex, settings.restrictions)),
@@ -8587,13 +8629,17 @@ function GroupChipRow({ title, options, selected, onToggle }) {
   );
 }
 
-function DayGroupsCard({ day, dayLabel, onToggleLower, onToggleUpper, onToggleCore, onRemove, headerRight }) {
+function DayGroupsCard({ day, dayLabel, onToggleLower, onToggleUpper, onToggleCore, onRemove, headerRight, invalid, cardId }) {
   return (
-    <div className="bg-white rounded-2xl border border-black/5 p-4">
+    <div id={cardId} className={'bg-white rounded-2xl border p-4 transition-colors ' +
+      (invalid ? 'border-red-400 ring-2 ring-red-100' : 'border-black/5')}>
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="font-extrabold text-[15px]">{dayLabel}</p>
         {headerRight}
       </div>
+      {invalid && (
+        <p className="text-[12px] font-semibold text-red-600 mb-2.5" role="alert">Отметь хотя бы одну группу мышц или кор для этого дня.</p>
+      )}
       <div className="space-y-3">
         <GroupChipRow title="Низ тела" options={LOWER_CHIP_GROUPS} selected={day.lowerGroups} onToggle={onToggleLower} />
         <GroupChipRow title="Верх тела" options={UPPER_CHIP_GROUPS} selected={day.upperGroups} onToggle={onToggleUpper} />
@@ -8729,9 +8775,18 @@ function CreateBuilder({ builderDays, setBuilderDays, form, setForm, onConfirm, 
 
   const usedKeys = builderDays.map(d => d.dayKey);
   const chosenSorted = builderDays.slice().sort((a, b) => DOW_INDEX_BY_KEY[a.dayKey] - DOW_INDEX_BY_KEY[b.dayKey]);
-  const canConfirm = builderDays.length > 0 && builderDays.every(d => d.lowerGroups.length || d.upperGroups.length || d.hasCore);
+  const invalidDayKeys = builderDays.filter(d => !(d.lowerGroups.length || d.upperGroups.length || d.hasCore)).map(d => d.dayKey);
+  const canConfirm = builderDays.length > 0 && invalidDayKeys.length === 0;
   function handleConfirmClick() {
-    if (!canConfirm) { setSubmitAttempted(true); return; }
+    if (!canConfirm) {
+      setSubmitAttempted(true);
+      const firstInvalid = chosenSorted.find(d => invalidDayKeys.includes(d.dayKey));
+      if (firstInvalid) {
+        const el = document.getElementById('daycard-' + firstInvalid.dayKey);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
     onConfirm();
   }
 
@@ -8751,6 +8806,8 @@ function CreateBuilder({ builderDays, setBuilderDays, form, setForm, onConfirm, 
       <div className="space-y-3">
         {chosenSorted.map(day => (
           <DayGroupsCard key={day.dayKey} day={day}
+            cardId={'daycard-' + day.dayKey}
+            invalid={submitAttempted && invalidDayKeys.includes(day.dayKey)}
             dayLabel={DAY_DEFS.find(d => d.key === day.dayKey).label}
             onToggleLower={(g) => toggleGroup(day.dayKey, 'lowerGroups', g)}
             onToggleUpper={(g) => toggleGroup(day.dayKey, 'upperGroups', g)}
@@ -8788,7 +8845,11 @@ function CreateBuilder({ builderDays, setBuilderDays, form, setForm, onConfirm, 
         </div>
       </div>
 
-      {submitAttempted && !canConfirm && <p className="mt-3 text-[13px] text-amber-700 bg-amber-50 rounded-xl px-3.5 py-2.5" role="alert">Выбери хотя бы одну группу мышц для каждого дня.</p>}
+      {submitAttempted && !canConfirm && (
+        <p className="mt-3 text-[13px] text-amber-700 bg-amber-50 rounded-xl px-3.5 py-2.5" role="alert">
+          Не отмечена ни одна группа мышц (и кор тоже не отмечен) для дня{invalidDayKeys.length > 1 ? 'ей' : ''}: {invalidDayKeys.map(k => DAY_DEFS.find(d => d.key === k).label).join(', ')}. Прокрутила к первому такому дню — отметь хотя бы одну группу или кор.
+        </p>
+      )}
 
       <button type="button" onClick={handleConfirmClick} disabled={busy}
         className="focus-ring mt-4 w-full inline-flex items-center justify-center gap-2 bg-accent hover:bg-accentDark active:scale-[0.98] disabled:opacity-50 text-white font-bold text-[15px] rounded-2xl px-5 py-4 shadow-soft transition-all">
@@ -8826,9 +8887,18 @@ function EditSplitScreen({ builderDays, setBuilderDays, onConfirm, onCancel, bus
 
   const usedKeys = builderDays.map(d => d.dayKey);
   const chosenSorted = builderDays.slice().sort((a, b) => DOW_INDEX_BY_KEY[a.dayKey] - DOW_INDEX_BY_KEY[b.dayKey]);
-  const canConfirm = builderDays.length > 0 && builderDays.every(d => d.lowerGroups.length || d.upperGroups.length || d.hasCore);
+  const invalidDayKeys = builderDays.filter(d => !(d.lowerGroups.length || d.upperGroups.length || d.hasCore)).map(d => d.dayKey);
+  const canConfirm = builderDays.length > 0 && invalidDayKeys.length === 0;
   function handleConfirmClick() {
-    if (!canConfirm) { setSubmitAttempted(true); return; }
+    if (!canConfirm) {
+      setSubmitAttempted(true);
+      const firstInvalid = chosenSorted.find(d => invalidDayKeys.includes(d.dayKey));
+      if (firstInvalid) {
+        const el = document.getElementById('editcard-' + firstInvalid.dayKey);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
     onConfirm();
   }
 
@@ -8854,6 +8924,8 @@ function EditSplitScreen({ builderDays, setBuilderDays, onConfirm, onCancel, bus
           <div className="space-y-3">
             {chosenSorted.map(day => (
               <DayGroupsCard key={day.dayKey} day={day}
+                cardId={'editcard-' + day.dayKey}
+                invalid={submitAttempted && invalidDayKeys.includes(day.dayKey)}
                 dayLabel={DAY_DEFS.find(d => d.key === day.dayKey).label}
                 onToggleLower={(g) => toggleGroup(day.dayKey, 'lowerGroups', g)}
                 onToggleUpper={(g) => toggleGroup(day.dayKey, 'upperGroups', g)}
@@ -8878,7 +8950,9 @@ function EditSplitScreen({ builderDays, setBuilderDays, onConfirm, onCancel, bus
           )}
 
           {submitAttempted && !canConfirm && (
-            <p className="text-[12.5px] text-amber-700 bg-amber-50 rounded-xl px-3.5 py-2.5 mt-4" role="alert">Выбери хотя бы одну группу мышц или кор для каждого дня.</p>
+            <p className="text-[12.5px] text-amber-700 bg-amber-50 rounded-xl px-3.5 py-2.5 mt-4" role="alert">
+              Не отмечена ни одна группа мышц (и кор тоже не отмечен) для дня{invalidDayKeys.length > 1 ? 'ей' : ''}: {invalidDayKeys.map(k => DAY_DEFS.find(d => d.key === k).label).join(', ')}. Прокрутила к первому такому дню — отметь хотя бы одну группу или кор.
+            </p>
           )}
 
           <div className="flex gap-2.5 mt-5">
